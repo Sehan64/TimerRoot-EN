@@ -20,3 +20,6 @@ local.properties
 # python
 __pycache__/
 *.pyc
+
+# local signing secrets
+keystore/*.password

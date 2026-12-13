@@ -41,29 +41,29 @@ object OtaBoot {
             val reader = HttpRangeReader()
             val fileLength = reader.fileLength(url)
                 ?: return "ERR: " + (reader.lastError
-                    ?: "连不上目标地址，或服务器不支持 Range（拿不到文件长度）")
+                    ?: "Cannot reach the target, or the server does not support Range (cannot get file length)")
             if (fileLength <= 0) {
-                return "ERR: 远端文件长度为 0"
+                return "ERR: remote file length is 0"
             }
-            log.accept("远端文件 " + formatSize(fileLength) + "，正在定位 payload…")
+            log.accept("Remote file " + formatSize(fileLength) + ", locating payload…")
 
             val payloadStart = locatePayloadStart(reader, url, fileLength, log)
             val headerBytes = reader.read(url, payloadStart, PayloadBinUtils.HEADER_SIZE)
-                ?: return "ERR: 读不到 payload header"
+                ?: return "ERR: cannot read payload header"
             val header = PayloadBinUtils.parseHeader(headerBytes)
-                ?: return "ERR: payload header 无效（没有 CrAU 魔数）"
+                ?: return "ERR: invalid payload header (no CrAU magic)"
 
             val manifestBytes = reader.read(
                 url, payloadStart + PayloadBinUtils.HEADER_SIZE, header.manifestSize.toInt()
-            ) ?: return "ERR: 读不到 payload manifest"
+            ) ?: return "ERR: cannot read payload manifest"
 
             val partitions = PayloadBinUtils.listPartitions(manifestBytes)
             if ("boot" !in partitions) {
-                return "ERR: 这个 payload 里没有 boot 分区（有：${partitions.joinToString()}）"
+                return "ERR: this payload has no boot partition (found: ${partitions.joinToString()})"
             }
             val ops = PayloadBinUtils.partitionOperations(manifestBytes, "boot")
             if (ops.isEmpty()) {
-                return "ERR: boot 分区在 payload 里没有任何操作"
+                return "ERR: the payload has no operations for the boot partition"
             }
 
             val blockSize = PayloadBinUtils.blockSize(manifestBytes)
@@ -71,18 +71,18 @@ object OtaBoot {
                     header.manifestSize + header.signatureSize
             val totalBytes = ops.sumOf { it.dataLength }
             log.accept(
-                "boot 共 " + ops.size + " 个 op / " + formatSize(totalBytes) +
-                        "，blockSize=" + blockSize
+                "boot: " + ops.size + " ops / " + formatSize(totalBytes) +
+                        ", blockSize=" + blockSize
             )
 
             val maxEnd = ops.flatMap { it.destExtents }
                 .maxOfOrNull { (it.startBlock + it.numBlocks) * blockSize }
-                ?: return "ERR: boot 分区长度为 0"
+                ?: return "ERR: boot partition length is 0"
 
             var done = 0L
             var lastLog = 0L
             if (outFile.exists() && !outFile.delete()) {
-                return "ERR: 删不掉旧文件 " + outFile.absolutePath
+                return "ERR: cannot delete old file " + outFile.absolutePath
             }
 
             RandomAccessFile(outFile, "rw").use { raf ->
@@ -95,21 +95,21 @@ object OtaBoot {
 
                         PayloadBinUtils.OP_REPLACE -> {
                             if (op.dataLength > MAX_OP_BYTES) {
-                                return "ERR: REPLACE op 长度异常（" + op.dataLength + "），疑似解析错位"
+                                return "ERR: invalid REPLACE op length (" + op.dataLength + "); likely a parse misalignment"
                             }
                             val data = reader.read(
                                 url, dataBase + op.dataOffset, op.dataLength.toInt()
-                            ) ?: return "ERR: 下载 REPLACE 数据失败"
+                            ) ?: return "ERR: failed to download REPLACE data"
                             writeExtents(raf, data, op.destExtents, blockSize)
                         }
 
                         PayloadBinUtils.OP_REPLACE_XZ -> {
                             if (op.dataLength > MAX_OP_BYTES) {
-                                return "ERR: XZ op 长度异常（" + op.dataLength + "），疑似解析错位"
+                                return "ERR: invalid XZ op length (" + op.dataLength + "); likely a parse misalignment"
                             }
                             val compressed = reader.read(
                                 url, dataBase + op.dataOffset, op.dataLength.toInt()
-                            ) ?: return "ERR: 下载 XZ 数据失败"
+                            ) ?: return "ERR: failed to download XZ data"
                             val rawSize = op.destExtents.sumOf { it.numBlocks } * blockSize
                             val plain = XzDecoder.decode(compressed, rawSize.toInt())
                             writeExtents(raf, plain, op.destExtents, blockSize)
@@ -117,18 +117,18 @@ object OtaBoot {
 
                         PayloadBinUtils.OP_REPLACE_BZ -> {
                             if (op.dataLength > MAX_OP_BYTES) {
-                                return "ERR: BZ op 长度异常（" + op.dataLength + "），疑似解析错位"
+                                return "ERR: invalid BZ op length (" + op.dataLength + "); likely a parse misalignment"
                             }
                             val compressed = reader.read(
                                 url, dataBase + op.dataOffset, op.dataLength.toInt()
-                            ) ?: return "ERR: 下载 BZ 数据失败"
+                            ) ?: return "ERR: failed to download BZ data"
                             val plain = BZip2CompressorInputStream(
                                 ByteArrayInputStream(compressed)
                             ).use { it.readBytes() }
                             writeExtents(raf, plain, op.destExtents, blockSize)
                         }
 
-                        else -> return "ERR: 不支持的 payload 操作类型 " + op.type
+                        else -> return "ERR: unsupported payload operation type " + op.type
                     }
                     done += op.dataLength
                     val now = System.currentTimeMillis()
@@ -136,16 +136,16 @@ object OtaBoot {
                         lastLog = now
                         val pct = if (totalBytes > 0) done * 100.0 / totalBytes else 0.0
                         log.accept(
-                            "下载中 " + formatSize(done) + " / " + formatSize(totalBytes) +
-                                    "（" + String.format(Locale.US, "%.0f", pct) + "%）"
+                            "Downloading " + formatSize(done) + " / " + formatSize(totalBytes) +
+                                    " (" + String.format(Locale.US, "%.0f", pct) + "%)"
                         )
                     }
                 }
             }
             if (!outFile.isFile || outFile.length() == 0L) {
-                return "ERR: 写出后文件为空"
+                return "ERR: output file is empty after writing"
             }
-            log.accept("boot.img 已就位：" + formatSize(outFile.length()))
+            log.accept("boot.img ready: " + formatSize(outFile.length()))
             ""
         } catch (e: Throwable) {
             "ERR: " + (e.message ?: e.toString())
@@ -160,49 +160,49 @@ object OtaBoot {
         if (head != null && head.size >= 4 &&
             head.contentEquals(PayloadBinUtils.PAYLOAD_MAGIC)
         ) {
-            log.accept("检测到直链 payload.bin")
+            log.accept("Detected a direct payload.bin link")
             return 0L
         }
 
         // 2) 当成 zip，从尾部找中央目录
         val tailSize = min(fileLength, END_BYTES_SIZE.toLong()).toInt()
         val tail = reader.read(url, fileLength - tailSize, tailSize)
-            ?: throw IOException("读不到文件尾部（zip 中央目录）" +
+            ?: throw IOException("Cannot read end of file (zip central directory)" +
                 (reader.lastError?.let { "— $it" } ?: ""))
 
         val cd = ZipFileUtils.locateCentralDirectory(tail, fileLength)
         if (cd.offset < 0 || cd.size <= 0 || cd.offset + cd.size > fileLength) {
-            throw IOException("这个链接既不是 payload.bin，也不像 OTA zip")
+            throw IOException("This link is neither payload.bin nor an OTA zip")
         }
         val cdBytes = reader.read(url, cd.offset, cd.size.toInt())
-            ?: throw IOException("读不到 zip 中央目录" +
+            ?: throw IOException("Cannot read zip central directory" +
                 (reader.lastError?.let { "— $it" } ?: ""))
 
         val entry = ZipFileUtils.locateEntries(cdBytes, setOf(PayloadBinUtils.PAYLOAD_ENTRY))[
                 PayloadBinUtils.PAYLOAD_ENTRY
-        ] ?: throw IOException("zip 里没有 " + PayloadBinUtils.PAYLOAD_ENTRY)
+        ] ?: throw IOException("zip does not contain " + PayloadBinUtils.PAYLOAD_ENTRY)
 
         if (entry.method != 0) {
             throw IOException(
-                "zip 里的 payload.bin 是压缩存放的（method=" + entry.method +
-                        "），只支持 Stored 方式"
+                "payload.bin inside the zip is compressed (method=" + entry.method +
+                        "); only Stored is supported"
             )
         }
         val headerOffset = entry.localHeaderOffset
         if (headerOffset !in 0..<fileLength) {
-            throw IOException("zip local header 偏移越界")
+            throw IOException("zip local header offset out of bounds")
         }
         val probeSize = min(fileLength - headerOffset, LOCAL_HEADER_PROBE_SIZE.toLong()).toInt()
         val localHeader = reader.read(url, headerOffset, probeSize)
-            ?: throw IOException("读不到 payload.bin 的 local header")
+            ?: throw IOException("Cannot read payload.bin local header")
         val innerOffset = ZipFileUtils.locateLocalFileOffset(localHeader)
         if (innerOffset !in 0..probeSize.toLong()) {
-            throw IOException("解析 payload.bin local header 失败")
+            throw IOException("Failed to parse payload.bin local header")
         }
         val payloadStart = headerOffset + innerOffset
         log.accept(
-            "在 OTA zip 里定位到 payload.bin：偏移 " + payloadStart +
-                    "（" + formatSize(entry.uncompressedSize) + "）"
+            "Located payload.bin in the OTA zip at offset " + payloadStart +
+                    " (" + formatSize(entry.uncompressedSize) + ")"
         )
         return payloadStart
     }
@@ -218,7 +218,7 @@ object OtaBoot {
                 continue
             }
             if (pos + len > data.size) {
-                throw IOException("解压出来的数据不够写满 extent（需要 " + (pos + len) + "，只有 " + data.size + "）")
+                throw IOException("Decompressed data does not fill the extent (need " + (pos + len) + ", got " + data.size + ")")
             }
             raf.seek(ext.startBlock * blockSize)
             raf.write(data, pos, len)

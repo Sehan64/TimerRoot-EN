@@ -174,9 +174,9 @@ public class UserService extends IUserService.Stub {
                      * run the exploit with another kernel's offsets, which is
                      * how a run turns into a panic instead of a clean failure.
                      */
-                    return "conf=none（没有与 release=" + release
-                            + " 匹配的配置；内置 " + (builtinSeen == null ? "无" : builtinSeen)
-                            + "，可用「导入配置」补一份）";
+                    return "conf=none (no config matches release=" + release
+                            + "; built-in " + (builtinSeen == null ? "none" : builtinSeen)
+                            + "; use \"Import conf\" to add one)";
                 }
                 if (!confPicked.startsWith("archived:")) {
                     // 存档那份已经 cp 到 CONF 了，重复写会多一次失败窗口
@@ -184,12 +184,12 @@ public class UserService extends IUserService.Stub {
                 }
             }
             String carried = backupPreviousLog();
-            return "已安装 " + new File(BIN).length() + " 字节，release=" + release
+            return "Installed " + new File(BIN).length() + " bytes, release=" + release
                     + ", conf=" + (confPicked == null ? "none" : confPicked)
                     + " (uid=" + android.system.Os.getuid() + ")\n" + prepareKsudForInstall()
                     + "\n" + prepareSystem() + (carried.isEmpty() ? "" : "\n" + carried);
         } catch (Throwable t) {
-            return "安装失败：" + t;
+            return "Install failed: " + t;
         }
     }
 
@@ -222,11 +222,11 @@ public class UserService extends IUserService.Stub {
             Process p = pb.start();
             String text = readAll(p.getInputStream());
             if (!p.waitFor(90, TimeUnit.SECONDS)) {
-                return text + "\n[超时] 90 秒仍未结束 —— 不要 kill，重启清理";
+                return text + "\n[timeout] still running after 90 s — do not kill; reboot to clean up";
             }
             return text;
         } catch (Throwable t) {
-            return "运行失败：" + t;
+            return "Run failed: " + t;
         }
     }
 
@@ -240,7 +240,7 @@ public class UserService extends IUserService.Stub {
             Thread.sleep(500);
             return readLogTail();
         } catch (Throwable t) {
-            return "启动失败：" + t;
+            return "Start failed: " + t;
         }
     }
 
@@ -287,14 +287,14 @@ public class UserService extends IUserService.Stub {
             String fallback = shell("timeout 3 /data/adb/ksu/bin/su -c id 2>&1").trim();
             return fallback.isEmpty() ? first : fallback;
         } catch (Throwable t) {
-            return "su 快速验证失败：" + t;
+            return "Quick su verification failed: " + t;
         }
     }
 
     @Override
     public String openRoot() {
         if (rootProcess != null && rootProcess.isAlive()) {
-            return "root Shell 已经打开";
+            return "Root shell is already open";
         }
         try {
             ProcessBuilder pb = new ProcessBuilder(BIN, "--conf", confPath, "shell");
@@ -347,17 +347,17 @@ public class UserService extends IUserService.Stub {
                     break;
                 }
             }
-            return (rooted ? "已获得 root\n" : "未获得 root\n")
+            return (rooted ? "Root acquired\n" : "Root not acquired\n")
                     + out.toString().trim();
         } catch (Throwable t) {
-            return "打开 root Shell 失败：" + t;
+            return "Failed to open root shell: " + t;
         }
     }
 
     @Override
     public String execRoot(String cmd) {
         if (rootProcess == null || !rootProcess.isAlive()) {
-            return "root Shell 未打开";
+            return "Root shell is not open";
         }
         try {
             rootInput.write(cmd + " 2>&1\necho __END__\n");
@@ -376,7 +376,7 @@ public class UserService extends IUserService.Stub {
             }
             return sb.toString();
         } catch (Throwable t) {
-            return "命令执行失败：" + t;
+            return "Command failed: " + t;
         }
     }
 
@@ -444,12 +444,12 @@ public class UserService extends IUserService.Stub {
                 }
                 File o = new File(out);
                 if (o.isFile() && o.length() > 0) {
-                    return "日志已导出：" + out + "（" + o.length() + " 字节）";
+                    return "Log exported: " + out + " (" + o.length() + " bytes)";
                 }
             }
-            return "导出失败：没有可写目录，可用 adb pull " + LOG;
+            return "Export failed: no writable directory; use adb pull " + LOG;
         } catch (Throwable t) {
-            return "导出失败：" + t;
+            return "Export failed: " + t;
         }
     }
 
@@ -485,7 +485,7 @@ public class UserService extends IUserService.Stub {
             }
             return sb.length() == 0 ? "" : sb.toString();
         } catch (Throwable t) {
-            return "rootd 不可用：" + t;
+            return "rootd unavailable: " + t;
         } finally {
             try {
                 sock.close();
@@ -562,7 +562,7 @@ public class UserService extends IUserService.Stub {
             String dst = dir + "/" + release + ".conf";
             String r = shell("cp -f " + confPath + " " + shq(dst) + " 2>&1; echo __cp:$?");
             if (!r.contains("__cp:0")) {
-                android.util.Log.w("TimerRoot", "conf 存档失败：" + r.trim());
+                android.util.Log.w("TimerRoot", "conf archive failed: " + r.trim());
                 return;
             }
             String meta = "release=" + release
@@ -572,9 +572,9 @@ public class UserService extends IUserService.Stub {
                     + "\nfrom=" + confPath + "\n";
             shell("printf '%s' " + shq(meta) + " > " + shq(dir + "/" + release + ".meta") + " 2>/dev/null");
             shell("ls -1t " + dir + "/*.conf 2>/dev/null | tail -n +21 | xargs -r rm -f 2>/dev/null");
-            android.util.Log.i("TimerRoot", "conf 已存档：" + dst);
+            android.util.Log.i("TimerRoot", "conf archived: " + dst);
         } catch (Throwable t) {
-            android.util.Log.w("TimerRoot", "conf 存档失败：" + t);
+            android.util.Log.w("TimerRoot", "conf archive failed: " + t);
         }
     }
 
@@ -619,7 +619,7 @@ public class UserService extends IUserService.Stub {
     @Override
     public String exportArchived(String release) {
         if (release == null || release.isEmpty() || release.contains("/")) {
-            return "release 非法";
+            return "Invalid release";
         }
         String dir = archiveDir();
         String src = dir + "/" + release + ".conf";
@@ -627,7 +627,7 @@ public class UserService extends IUserService.Stub {
         String r = shell("[ -s " + shq(src) + " ] && cp -f " + shq(src) + " " + shq(dest)
                 + " 2>&1; echo __cp:$?");
         if (!r.contains("__cp:0")) {
-            return "导出失败：" + r.trim();
+            return "Export failed: " + r.trim();
         }
         return dest;
     }
@@ -635,17 +635,17 @@ public class UserService extends IUserService.Stub {
     @Override
     public String archiveConfNow() {
         if (!new File(confPath).isFile()) {
-            return "跳过：当前没有生效的 conf";
+            return "Skipped: no active conf";
         }
         archiveCurrentConf();
         String dir = archiveDir();
         String newest = shell("ls -1t " + dir + "/*.conf 2>/dev/null | head -n 1").trim();
         if (newest.isEmpty()) {
-            return "跳过：存档里没有可用文件";
+            return "Skipped: no usable file in the archive";
         }
         String name = newest.substring(newest.lastIndexOf('/') + 1);
         String size = shell("stat -c %s " + shq(newest) + " 2>/dev/null").trim();
-        return "已存档 " + name + "（" + size + " 字节）";
+        return "Archived " + name + " (" + size + " bytes)";
     }
 
 
@@ -675,23 +675,23 @@ public class UserService extends IUserService.Stub {
     public String importConf(String name, String text) {
         try {
             if (text == null || text.trim().isEmpty()) {
-                return "导入失败：文件是空的";
+                return "Import failed: file is empty";
             }
             Matcher m = Pattern.compile("(?m)^\\s*release\\s*=\\s*\"([^\"]+)\"")
                     .matcher(text);
             String rel = m.find() ? m.group(1).trim() : null;
             if (rel == null) {
-                return "导入失败：没找到 release = \"…\" 这一行，这不像 TimerUAF 的 conf";
+                return "Import failed: no 'release = \"…\"' line found; this does not look like a TimerUAF conf";
             }
             for (String k : new String[]{"timer_site", "selinux_state", "task_cred_off",
                     "copy_process_low21", "task_alloc_bytes", "ksu_kmi"}) {
                 if (!Pattern.compile("(?m)^\\s*" + k + "\\s*=").matcher(text).find()) {
-                    return "导入失败：缺少必填字段 " + k + "（二进制会拒绝启动）";
+                    return "Import failed: missing required field " + k + " (the binary will refuse to start)";
                 }
             }
             File dir = new File(CONFDIR);
             if (!dir.isDirectory() && !dir.mkdirs()) {
-                return "导入失败：建不了目录 " + CONFDIR;
+                return "Import failed: cannot create directory " + CONFDIR;
             }
             /*
              * 0.81：conf.d 可能是之前 uid 0 提权时建的，owner 变成 root、
@@ -706,7 +706,7 @@ public class UserService extends IUserService.Stub {
                 String why = rebuildConfDir();
 
                 if (why != null) {
-                    return "导入失败：" + why;
+                    return "Import failed: " + why;
                 }
             }
             String safe = (name == null || name.trim().isEmpty() ? rel : name.trim())
@@ -720,18 +720,18 @@ public class UserService extends IUserService.Stub {
                 String why = rebuildConfDir();
 
                 if (why != null || !writeConfText(out, text)) {
-                    return "导入失败：写不进 " + out
-                            + (why != null ? "（" + why + "）" : "，重建目录后仍然失败");
+                    return "Import failed: cannot write to " + out
+                            + (why != null ? " (" + why + ")" : "; still failing after recreating the directory");
                 }
             }
             String uname = execOut("uname -r").trim();
             boolean match = rel.equals(uname);
-            return "已导入 " + out.getAbsolutePath() + "（" + out.length() + " 字节）\n"
+            return "Imported " + out.getAbsolutePath() + " (" + out.length() + " bytes)\n"
                     + "  release = " + rel + "\n"
-                    + (match ? "  与本机一致，会自动用于准备"
-                             : "  注意：本机是 " + uname + "，不匹配，不会被使用");
+                    + (match ? "  matches this device; it will be used for preparation automatically"
+                             : "  Note: this device is " + uname + "; it does not match and will not be used");
         } catch (Throwable t) {
-            return "导入失败：" + t;
+            return "Import failed: " + t;
         }
     }
 
@@ -773,7 +773,7 @@ public class UserService extends IUserService.Stub {
             made = dir.isDirectory();
         }
         if (!made) {
-            return CONFDIR + " 删不掉也建不了（/data/local/tmp 权限被改过？）";
+            return CONFDIR + " cannot be removed or created (were /data/local/tmp permissions changed?)";
         }
         dir.setReadable(true, false);
         dir.setWritable(true, false);
@@ -817,7 +817,7 @@ public class UserService extends IUserService.Stub {
         StringBuilder sb = new StringBuilder();
         String mods = execOut("grep '^kernelsu ' /proc/modules 2>/dev/null");
         sb.append("module: ")
-                .append(mods.isEmpty() || "unknown".equals(mods) ? "未加载" : mods.trim())
+                .append(mods.isEmpty() || "unknown".equals(mods) ? "Not loaded" : mods.trim())
                 .append('\n');
 
         String hit = null;
@@ -839,13 +839,13 @@ public class UserService extends IUserService.Stub {
             sb.append("via: ").append(via).append('\n');
             sb.append("id: ").append(hit.trim()).append('\n');
         } else {
-            sb.append("id: 失败（")
-                    .append(firstErr == null ? "没有任何输出" : firstErr)
-                    .append("）\n");
+            sb.append("id: failed (")
+                    .append(firstErr == null ? "no output" : firstErr)
+                    .append(")\n");
         }
         sb.append("getenforce: ").append(execOut("getenforce")).append('\n');
         // /data/adb 是 0700 root，shell 直接 ls 永远 Permission denied —— 必须借 su 才看得见
-        String ksuDir = via == null ? "n/a（su 不可用）"
+        String ksuDir = via == null ? "n/a (su unavailable)"
                 : shell("timeout 6 " + via + " -c 'ls -ld /data/adb/ksu /data/adb/ksu/bin 2>&1'");
         sb.append("ksu_dir: ").append(ksuDir.trim().replace('\n', ' ')).append('\n');
         return sb.toString();
@@ -908,22 +908,22 @@ public class UserService extends IUserService.Stub {
                     + "toybox timeout 1 tail -c 262144 " + LOG + " > " + dst
                     + " 2>/dev/null; echo __bk=$?").trim();
             if (r.contains("__bk=0")) {
-                return "上一次日志尾部已备份：" + dst + "（原文件 " + size + " 字节）";
+                return "Previous log tail backed up: " + dst + " (original file " + size + " bytes)";
             }
             /* 外部目录不可写时退回 /data/local/tmp，等 Shizuku 起来还能导 */
             shell("toybox timeout 1 tail -c 262144 " + LOG + " > " + LOG
                     + ".prev 2>/dev/null");
-            return "日志备份失败（" + r + "），已保留 " + LOG + ".prev";
+            return "Log backup failed (" + r + "); kept " + LOG + ".prev";
         } catch (Throwable t) {
-            return "日志备份异常：" + t;
+            return "Log backup error: " + t;
         }
     }
 
     private String prepareSystem() {
         String r = shell("toybox timeout 1 am kill-all 2>&1; rc=$?; echo __prep_done:$rc");
         boolean ok = r.contains("__prep_done:0");
-        return ok ? "后台清理完成（最多等待 1 秒）"
-                : "后台清理超时或失败，继续执行漏洞";
+        return ok ? "Background cleanup completed (waited up to 1 s)"
+                : "Background cleanup timed out or failed; continuing with the exploit";
     }
 
     /**
@@ -959,9 +959,9 @@ public class UserService extends IUserService.Stub {
         if (!want.isEmpty()) {
             String forced = adoptFromApks(listApks(), want);
             if (forced != null) {
-                return forced + "（手动指定 " + want + "）";
+                return forced + " (manually selected " + want + ")";
             }
-            return "指定的 " + want + " 上没有 libksud.so，已回落自动\n"
+            return "Selected " + want + " has no libksud.so; falling back to auto\n"
                     + prepareKsudAuto();
         }
 
@@ -981,13 +981,13 @@ public class UserService extends IUserService.Stub {
         if (!want.isEmpty()) {
             String forced = adoptFromApks(listApks(), want);
             if (forced != null) {
-                return forced + "（手动指定 " + want + "）";
+                return forced + " (manually selected " + want + ")";
             }
-            return "指定管理器暂不可用，内置 late-load 将继续识别：" + want;
+            return "Selected manager unavailable; built-in late-load will keep detecting: " + want;
         }
         /* native 阶段会优先复用 /data/local/tmp/ksud；这里不再启动额外
          * shell 检查，避免准备阶段被无意义的状态读取拖慢。 */
-        return "ksud=延后识别（由内置 late-load 在内核执行阶段处理）";
+        return "ksud=deferred (handled by built-in late-load during kernel execution)";
     }
 
     /** 自动流程优先复用已复制的有效 ksud，避免每次提权都重新扫包/解压。 */
@@ -1018,11 +1018,11 @@ public class UserService extends IUserService.Stub {
         // 判据与 prepareKsudAuto 共用：能 late-load 才算可用。
         boolean canLateLoad = probeKsudUsable();
         if (!canLateLoad) {
-            android.util.Log.w("TimerRoot", "缓存 ksud 不支持 late-load，重新从管理器抽取");
+            android.util.Log.w("TimerRoot", "Cached ksud does not support late-load; extracting from the manager again");
             return "";
         }
-        return "ksud=" + KSUD + "（沿用现有文件"
-                + (pkg.isEmpty() ? "" : "，pkg=" + pkg) + "）";
+        return "ksud=" + KSUD + " (reusing existing file"
+                + (pkg.isEmpty() ? "" : ", pkg=" + pkg) + ")";
     }
 
     private static boolean isElf(File file) {
@@ -1144,10 +1144,10 @@ public class UserService extends IUserService.Stub {
         for (String[] c : cands) {
             adoptKsud(c[0], c[1], "lib");
             if (probeKsudUsable()) {
-                return "ksud=" + KSUD + "（来源=" + c[0] + "，pkg=" + c[1]
-                        + "，ver=" + ksudVersion() + "）";
+                return "ksud=" + KSUD + " (source=" + c[0] + ", pkg=" + c[1]
+                        + ", ver=" + ksudVersion() + ")";
             }
-            android.util.Log.w("TimerRoot", "候选 ksud 不可用：" + c[0] + " ver=" + ksudVersion());
+            android.util.Log.w("TimerRoot", "Candidate ksud unavailable: " + c[0] + " ver=" + ksudVersion());
         }
 
         // lib 目录里没有（extractNativeLibs=false 的包只在 APK 内）：只打开名字像管理器的
@@ -1176,11 +1176,11 @@ public class UserService extends IUserService.Stub {
         if (!found.isEmpty()) {
             adoptKsud(found, "", "find");
             if (probeKsudUsable()) {
-                return "ksud=" + KSUD + "（来源=" + found + "，ver=" + ksudVersion() + "）";
+                return "ksud=" + KSUD + " (source=" + found + ", ver=" + ksudVersion() + ")";
             }
         }
-        return "ksud=none（扫了 " + apks.size() + " 个包，没有能 late-load 的 libksud.so；"
-                + "设备上没有装能动态加载的管理器）";
+        return "ksud=none (scanned " + apks.size() + " packages; no libksud.so with late-load support; "
+                + "no dynamically loadable manager is installed)";
     }
 
     /** sidecar 里的 "大小:修改时间" 取出 mtime，用于排序。 */
@@ -1277,13 +1277,13 @@ public class UserService extends IUserService.Stub {
     public String setKsuManager(String pkg) {
         if (pkg == null || pkg.isEmpty() || "auto".equals(pkg)) {
             shell("rm -f " + KSU_OVERRIDE);
-            return "已恢复自动识别\n" + prepareKsud();
+            return "Auto-detect restored\n" + prepareKsud();
         }
         if (!pkg.matches("[A-Za-z0-9._]+")) {
-            return "包名不合法：" + pkg;
+            return "Invalid package name: " + pkg;
         }
         shell("printf '%s' '" + pkg + "' > " + KSU_OVERRIDE);
-        return "已指定 " + pkg + "\n" + prepareKsud();
+        return "Selected " + pkg + "\n" + prepareKsud();
     }
 
     /** 复用已有副本（必须是真 ELF、且来自同一份源文件），否则从 src 复制并写 sidecar。 */
@@ -1307,18 +1307,18 @@ public class UserService extends IUserService.Stub {
             lastMgr = pkg;
         }
         if (existing) {
-            return "ksud=" + KSUD + "（沿用现有文件，来源=" + src
-                    + "，方式=" + how + "，ver=" + ksudVersion() + "）";
+            return "ksud=" + KSUD + " (reusing existing file, source=" + src
+                    + ", method=" + how + ", ver=" + ksudVersion() + ")";
         }
         shell("cp '" + src + "' " + KSUD + ".new 2>&1; chmod 755 " + KSUD
                 + ".new 2>/dev/null; mv -f " + KSUD + ".new " + KSUD);
         if (!new File(KSUD).isFile()) {
-            return "ksud=复制失败，来源 " + src;
+            return "ksud=copy failed, source " + src;
         }
         writePkgLine(pkg.isEmpty() ? "" : pkg + "|" + sig);
-        return "ksud=" + KSUD + "（来源=" + src + "，方式=" + how
-                + (pkg.isEmpty() ? "" : "，pkg=" + pkg)
-                + "，ver=" + ksudVersion() + "）";
+        return "ksud=" + KSUD + " (source=" + src + ", method=" + how
+                + (pkg.isEmpty() ? "" : ", pkg=" + pkg)
+                + ", ver=" + ksudVersion() + ")";
     }
 
     /** 源文件的 "大小:修改时间"，用来判断管理器是否换过。 */
@@ -1361,7 +1361,7 @@ public class UserService extends IUserService.Stub {
                 return null;
             }
             writePkgLine(pkg.isEmpty() ? "" : pkg + "|" + srcSig(apk));
-            return "ksud=" + KSUD + "（从 APK 抽取：" + apk + "，pkg=" + pkg + "）";
+            return "ksud=" + KSUD + " (extracted from APK: " + apk + ", pkg=" + pkg + ")";
         } catch (Throwable t) {
             return null;
         }
@@ -1421,8 +1421,8 @@ public class UserService extends IUserService.Stub {
             out.write(data);
         }
         alt.setReadable(true, false);
-        android.util.Log.w("TimerRoot", "timer.conf 不可写（" + last
-                + "），改用 " + alt);
+        android.util.Log.w("TimerRoot", "timer.conf is not writable (" + last
+                + "); using " + alt);
         return alt.getAbsolutePath();
     }
 
@@ -1489,7 +1489,7 @@ public class UserService extends IUserService.Stub {
                 shell("rm -f '" + f.getAbsolutePath() + "' 2>&1");
             }
             if (f.exists()) {
-                android.util.Log.w("TimerRoot", "清理失败（可能属主是 root）：" + f);
+                android.util.Log.w("TimerRoot", "Cleanup failed (owner may be root): " + f);
             }
         }
     }
@@ -1498,7 +1498,7 @@ public class UserService extends IUserService.Stub {
     public String cleanupTemp() {
         File[] list = new File("/data/local/tmp").listFiles();
         if (list == null) {
-            return "无法读取 /data/local/tmp";
+            return "Cannot read /data/local/tmp";
         }
         int gone = 0;
         int stuck = 0;
@@ -1524,12 +1524,12 @@ public class UserService extends IUserService.Stub {
                 ? String.format(java.util.Locale.US, "%.1f MB", freed / 1048576.0)
                 : (freed / 1024) + " KB";
         if (gone == 0 && stuck == 0) {
-            return "没有需要清理的临时文件";
+            return "No temporary files to clean";
         }
         String tail = stuck == 0
                 ? ""
-                : "；" + stuck + " 个删不掉（需 root）：" + stuckNames;
-        return "已清理 " + gone + " 个，释放 " + size + tail;
+                : "; " + stuck + " could not be deleted (root required): " + stuckNames;
+        return "Cleaned " + gone + " files, freed " + size + tail;
     }
 
     /**
@@ -1567,8 +1567,8 @@ public class UserService extends IUserService.Stub {
             out.write(data);
             out.getFD().sync();
         }
-        android.util.Log.w("TimerRoot", BIN + ".new 不可写（" + last
-                + "），改用 " + alt);
+        android.util.Log.w("TimerRoot", BIN + ".new is not writable (" + last
+                + "); using " + alt);
         return alt.getAbsolutePath();
     }
 

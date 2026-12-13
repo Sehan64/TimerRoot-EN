@@ -38,14 +38,14 @@ public class PairingReceiver extends BroadcastReceiver {
         }
         final String code = raw == null ? "" : raw.toString().trim();
         if (code.isEmpty()) {
-            log("[adb] 配对码为空");
+            log("[adb] Pairing code is empty");
             Log.w(TAG, "empty pairing code, intent=" + intent);
             PairingNotification.show(context);
             return;
         }
         if (!code.matches("[0-9]{6}")) {
-            log("[adb] 配对码必须是 6 位数字");
-            PairingNotification.result(context, false, false, "配对码必须是 6 位数字，请重新输入");
+            log("[adb] Pairing code must be 6 digits");
+            PairingNotification.result(context, false, false, "Pairing code must be 6 digits; try again");
             AdbLink.stopPairWatcher();
             notifyUiStateChanged();
             return;
@@ -55,7 +55,7 @@ public class PairingReceiver extends BroadcastReceiver {
         final Context app = context.getApplicationContext();
         final PendingResult pending = goAsync();
         new Thread(() -> {
-            String pair = "配对异常";
+            String pair = "Pairing error";
             String conn = "";
             boolean paired = false;
             boolean connected = false;
@@ -66,14 +66,14 @@ public class PairingReceiver extends BroadcastReceiver {
                 AdbLink.Endpoint ep = AdbLink.discoverPairing(app, PAIR_TIMEOUT_SEC);
                 Log.i(TAG, "endpoint=" + ep);
                 if (ep == null) {
-                    pair = "没发现配对服务：确认配对弹窗还开着。\n"
-                            + "也可以回 App 点「手动填端口」，填弹窗上显示的那个端口。";
+                    pair = "No pairing service found: make sure the pairing dialog is still open.\n"
+                            + "You can also return to the app, tap \"Enter port manually\", and enter the port shown in the dialog.";
                 } else {
-                    log("[adb] 配对端点 " + ep);
+                    log("[adb] Pairing endpoint " + ep);
                     AdbLink link = AdbLink.get(app);
                     Log.i(TAG, "pairing against " + ep);
                     pair = link.doPair(ep, code);
-                    paired = pair.startsWith("配对成功");
+                    paired = pair.startsWith("Paired successfully");
                     Log.i(TAG, "pair result: " + pair);
                     if (paired) {
                         Thread.sleep(500);
@@ -82,7 +82,7 @@ public class PairingReceiver extends BroadcastReceiver {
                     }
                 }
             } catch (Throwable t) {
-                pair = "配对异常：" + t;
+                pair = "Pairing error: " + t;
                 Log.e(TAG, "pairing failed", t);
             } finally {
                 log("[adb] " + pair);

@@ -166,8 +166,8 @@ class BootImageParser {
             Btf(image, btfOffset).memberBitOffset("task_security_struct", "exec_sid")?.div(8)
         else null
         val notes = mutableListOf<String>()
-        if (btfOffset < 0) notes += "未在内核镜像中找到 BTF 段，结构偏移缺失"
-        if (release == null) notes += "未提取到内核版本（linux_banner 缺失）"
+        if (btfOffset < 0) notes += "No BTF section found in the kernel image; struct offsets are missing"
+        if (release == null) notes += "Kernel release not extracted (linux_banner missing)"
 
         var symbols: Map<String, Long>? = null
         var symbolCount = 0
@@ -178,17 +178,17 @@ class BootImageParser {
             symbolCount = ks.numSyms
             imageBase = ks.imageBase
         } catch (e: Exception) {
-            notes += "kallsyms 提取失败: ${e.message}"
+            notes += "kallsyms extraction failed: ${e.message}"
         }
 
         val sites = try {
             symbols?.let { scanSites(image, imageBase, it) }
         } catch (e: Exception) {
-            notes += "call site 扫描失败: ${e.message}"
+            notes += "call-site scan failed: ${e.message}"
             null
         }
         if (sites?.patched == true) {
-            notes += "⛔ 该内核已修补 CVE-2026-98260（posix_cpu_timers_exit 早于 exec_mmap 或存在 posixtimer_exec），注入链不可用"
+            notes += "⛔ This kernel is patched for CVE-2026-98260 (posix_cpu_timers_exit before exec_mmap or posixtimer_exec present); the injection chain is unavailable"
         }
 
         return ExtractedKernelInfo(
@@ -256,7 +256,7 @@ class BootImageParser {
                         ((image[off + 3].toInt() and 0xFF) shl 24)
                 if ((insn and 0xFC000000.toInt()) == 0x94000000.toInt()) {
                     var imm = insn and 0x03FFFFFF
-                    if (imm and 0x02000000 != 0) imm = imm or 0xFC000000.toInt()   // 符号扩展 26 位
+                    if (imm and 0x02000000 != 0) imm = imm or 0xFC000000.toInt()   // sign-extend 26 bits
                     val target = pc + imm.toLong() * 4
                     val nm = nameAt(target)
                     if (nm != null && pred(nm)) return (pc + 4) to (pc - start)
@@ -382,16 +382,16 @@ class BootImageParser {
      */
     fun decodeKernelImage(raw: ByteArray): ByteArray {
         if (raw.size >= 8 && raw.contentEqualsPrefix(ANDROID_MAGIC, 0)) {
-            if (raw.size < 44) throw ImgExtractError("Android boot header 不完整")
+            if (raw.size < 44) throw ImgExtractError("Incomplete Android boot header")
             val kernelSize = u32(raw, 8)
             val headerSize = u32(raw, 20)
             val version = u32(raw, 40)
             if (version != 3 && version != 4) {
-                throw ImgExtractError("不支持的 boot header 版本 $version（仅支持 v3/v4）")
+                throw ImgExtractError("Unsupported boot header version $version (only v3/v4 are supported)")
             }
             val start = align(headerSize, PAGE_SIZE)
             val end = start + kernelSize
-            if (end > raw.size) throw ImgExtractError("kernel 段超出 boot.img 范围")
+            if (end > raw.size) throw ImgExtractError("kernel section exceeds boot.img bounds")
             val kernel = raw.copyOfRange(start, end)
             if (kernel.size >= 4 && kernel.contentEqualsPrefix(LZ4_LEGACY_MAGIC, 0)) {
                 return decompressLz4Legacy(kernel)
@@ -405,7 +405,7 @@ class BootImageParser {
             return gzipDecompress(raw)
         }
         if (raw.size < 64 || !raw.contentEqualsPrefix(ARM64_IMAGE_MAGIC, 56)) {
-            throw ImgExtractError("输入既不是 Android boot.img，也不是 arm64 Image")
+            throw ImgExtractError("Input is neither an Android boot.img nor an arm64 Image")
         }
         return raw
     }
@@ -420,7 +420,7 @@ class BootImageParser {
      * kallsyms 全部丢失，profile 里 7 个 kallsyms 字段整组为空。
      */
     private fun decompressLz4Legacy(kernel: ByteArray): ByteArray {
-        if (kernel.size < 8) throw ImgExtractError("LZ4 段过短")
+        if (kernel.size < 8) throw ImgExtractError("LZ4 segment too short")
         val parts = ArrayList<ByteArray>()
         var pos = 4
         while (pos + 4 <= kernel.size) {
@@ -432,7 +432,7 @@ class BootImageParser {
             parts.add(decompressLz4Block(kernel.copyOfRange(pos, pos + blockSize)))
             pos += blockSize
         }
-        if (parts.isEmpty()) throw ImgExtractError("LZ4 帧内没有任何块")
+        if (parts.isEmpty()) throw ImgExtractError("LZ4 frame contains no blocks")
         if (parts.size == 1) return parts[0]
         var total = 0
         for (p in parts) total += p.size
@@ -464,7 +464,7 @@ class BootImageParser {
                     litLen += b
                 } while (b == 255 && si < src.size)
             }
-            if (si + litLen > src.size) throw ImgExtractError("LZ4 literal 越界")
+            if (si + litLen > src.size) throw ImgExtractError("LZ4 literal out of bounds")
             out.write(src, si, litLen)
             si += litLen
             if (si >= src.size) break
@@ -705,7 +705,7 @@ private class GrowableBuffer(initial: Int = 1 shl 20) {
         if (size + extra <= data.size) return
         var n = data.size
         while (n < size + extra) n = if (n < 1) 1 else n * 2
-        if (n > LZ4_MAX_IMAGE) throw BootImageParser.ImgExtractError("LZ4 解压超出安全上限")
+        if (n > LZ4_MAX_IMAGE) throw BootImageParser.ImgExtractError("LZ4 decompression exceeds the safety limit")
         data = data.copyInto(ByteArray(n))
     }
 

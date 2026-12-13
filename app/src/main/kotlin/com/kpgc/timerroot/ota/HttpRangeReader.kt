@@ -63,7 +63,7 @@ class HttpRangeReader(
             }
             return conn
         }
-        throw IOException("重定向次数过多：$urlStr")
+        throw IOException("Too many redirects: $urlStr")
     }
 
     /** 文件总长度；服务器不返回 Content-Range / Content-Length 时返回 null。 */
@@ -119,18 +119,18 @@ class HttpRangeReader(
                 val whenStr = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
                     .format(java.util.Date(exp * 1000))
                 return if (now > exp) {
-                    "HTTP 403：OTA 链接已过期（Expires=$whenStr），请重新获取下载链接"
+                    "HTTP 403: OTA link expired (Expires=$whenStr); get a new download link"
                 } else {
-                    "HTTP 403：链接被拒绝（Expires=$whenStr 仍在有效期内，可能是签名/权限问题）"
+                    "HTTP 403: link rejected (Expires=$whenStr is still in the future; possibly a signature/permission issue)"
                 }
             }
-            return "HTTP 403：链接被拒绝（签名失效或已过期，请重新获取）"
+            return "HTTP 403: link rejected (signature invalid or expired; fetch it again)"
         }
         if (code == 404) {
-            return "HTTP 404：链接指向的文件不存在"
+            return "HTTP 404: the file does not exist"
         }
         val head = body.replace(Regex("\\s+"), " ").take(120)
-        return "HTTP " + code + (if (head.isEmpty()) "" else "：" + head)
+        return "HTTP " + code + (if (head.isEmpty()) "" else ": " + head)
     }
 
     /** 读 [start, start+size) 这一段；失败返回 null。 */
@@ -147,7 +147,7 @@ class HttpRangeReader(
                 val code = conn.responseCode
                 if (code == 200 && start > 0) {
                     // 服务器忽略了 Range，从头开始发的 —— 不能当成分片
-                    lastError = "服务器不支持 Range（返回 200 整个文件）"
+                    lastError = "Server does not support Range (returned 200 with the whole file)"
                     return null
                 }
                 if (code !in 200..299) {

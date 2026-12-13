@@ -20,47 +20,47 @@ object Deriver {
         return try {
             val f = java.io.File(bootImgPath)
             if (!f.isFile) {
-                "ERR: 找不到文件 $bootImgPath"
+                "ERR: file not found: $bootImgPath"
             } else {
                 build(BootImageParser().parse(f.readBytes()))
             }
         } catch (t: Throwable) {
-            "ERR: 解析失败：" + (t.message ?: t.javaClass.simpleName)
+            "ERR: parse failed: " + (t.message ?: t.javaClass.simpleName)
         }
     }
 
     private fun tail(notes: List<String>): String =
-        if (notes.isEmpty()) "" else "（" + notes.joinToString("；") + "）"
+        if (notes.isEmpty()) "" else " (" + notes.joinToString("; ") + ")"
 
     private fun build(info: BootImageParser.ExtractedKernelInfo): String {
         val rel = info.release
-            ?: return "ERR: 没找到 linux_banner —— 不像 arm64 内核镜像，或者不是 boot/vendor_boot 格式"
+            ?: return "ERR: linux_banner not found — not an arm64 kernel image, or not in boot/vendor_boot format"
         if (info.sites?.patched == true) {
-            return "ERR: 这颗内核已修补 CVE-2026-98260（存在 posixtimer_exec，" +
-                    "或 posix_cpu_timers_exit 早于 exec_mmap 写锁），链不可用"
+            return "ERR: this kernel is patched for CVE-2026-98260 (posixtimer_exec exists, " +
+                    "or posix_cpu_timers_exit runs before the exec_mmap write lock); chain unavailable"
         }
         val sym = info.symbols
-            ?: return "ERR: kallsyms 提取失败" + tail(info.notes)
+            ?: return "ERR: kallsyms extraction failed" + tail(info.notes)
         val so = info.structOffsets
-            ?: return "ERR: 镜像里没有 BTF（CONFIG_DEBUG_INFO_BTF 关了），结构偏移推不出来" + tail(info.notes)
-        val ts = so.taskStruct ?: return "ERR: BTF 里没有 task_struct"
-        val cred = so.cred ?: return "ERR: BTF 里没有 cred"
-        val sites = info.sites ?: return "ERR: call site 扫描失败" + tail(info.notes)
+            ?: return "ERR: no BTF in the image (CONFIG_DEBUG_INFO_BTF is off); struct offsets cannot be derived" + tail(info.notes)
+        val ts = so.taskStruct ?: return "ERR: BTF has no task_struct"
+        val cred = so.cred ?: return "ERR: BTF has no cred"
+        val sites = info.sites ?: return "ERR: call-site scan failed" + tail(info.notes)
         if (!sites.symbolsAligned) {
-            return "ERR: 该内核的符号表解不出来（关键函数没落在函数头上，kallsyms 布局不受支持），" +
-                    "无法安全推导。强行用会造成偏移错误 → 内核 panic。\n" +
-                    "可改用「导入配置」：在已跑通的同版本机器上导出 conf 再导入。" + tail(info.notes)
+            return "ERR: cannot decode this kernel's symbol table (key functions do not start at function boundaries; unsupported kallsyms layout); " +
+                    "safe derivation is impossible. Forcing it will produce wrong offsets → kernel panic.\n" +
+                    "Use \"Import conf\" instead: export a conf from a working device with the same version and import it." + tail(info.notes)
         }
         val timer = sites.timerLink
-            ?: return "ERR: 没扫到 do_timer_create 里的 kmem_cache_alloc"
+            ?: return "ERR: kmem_cache_alloc not found in do_timer_create"
         val task = sites.taskAllocLink
-            ?: return "ERR: 没扫到 task_struct 的分配点（找过 copy_process / dup_task_struct / " +
-                    "kernel_clone / _do_fork，都没有 bl kmem_cache_alloc_node）"
-        val credSize = info.credLayout?.size ?: return "ERR: BTF 里没有 cred 的大小"
-        val kitimer = so.kItimerSize ?: return "ERR: BTF 里没有 k_itimer 的大小"
+            ?: return "ERR: task_struct allocation site not found (searched copy_process / dup_task_struct / " +
+                    "kernel_clone / _do_fork; none contains bl kmem_cache_alloc_node)"
+        val credSize = info.credLayout?.size ?: return "ERR: BTF has no cred size"
+        val kitimer = so.kItimerSize ?: return "ERR: BTF has no k_itimer size"
 
         fun need(name: String): Long =
-            sym[name] ?: throw IllegalStateException("缺符号 $name（kallsyms 里查不到）")
+            sym[name] ?: throw IllegalStateException("Missing symbol $name (not found in kallsyms)")
 
         val selinux = need("selinux_state")
         val rootUser = need("root_user")
@@ -76,51 +76,51 @@ object Deriver {
 
         val sb = StringBuilder()
         sb.append("# TimerUAF kernel profile (HOCON; JSON remains valid)\n")
-        sb.append("# 由 TimerRoot 在设备上从 boot.img 推导（kallsyms + 反汇编 + BTF）\n")
-        sb.append("# 机型未知，镜像 sha256 前 16 位: ").append(info.imageSha256.take(16))
-            .append("，解压后 ").append(info.imageBytes).append(" 字节\n")
+        sb.append("# Derived on-device by TimerRoot from boot.img (kallsyms + disassembly + BTF)\n")
+        sb.append("# Unknown model; first 16 chars of image sha256: ").append(info.imageSha256.take(16))
+            .append(", decompressed ").append(info.imageBytes).append(" bytes\n")
         sb.append("#\n")
         if (pow == null) {
-            sb.append("#   没找到 panic_on_warn 符号：fake 路线在 panic_on_warn=1 的机器上会 panic\n")
+            sb.append("#   panic_on_warn symbol not found: the fake path panics on machines with panic_on_warn=1\n")
         }
         sb.append('\n')
         sb.append("release = \"").append(rel).append("\"\n")
         sb.append("schema_version = 1\n")
         sb.append("ksu_kmi = \"").append(kmiOf(rel)).append("\"\n")
         sb.append('\n')
-        sb.append("# do_timer_create 里 bl kmem_cache_alloc(posix_timers) 的返回地址\n")
+        sb.append("# return address of bl kmem_cache_alloc(posix_timers) in do_timer_create\n")
         sb.append("timer_site = ").append(hx(timer)).append('\n')
-        sb.append("# sizeof(struct k_itimer)；posix_timers 没开 HWCACHE_ALIGN，不向上取整\n")
+        sb.append("# sizeof(struct k_itimer); posix_timers does not use HWCACHE_ALIGN, so no rounding up\n")
         sb.append("timer_alloc = ").append(hx(kitimer)).append('\n')
         sb.append('\n')
-        sb.append("# cred_jar 带 SLAB_HWCACHE_ALIGN：req=sizeof(cred)，alloc 对齐到 64\n")
+        sb.append("# cred_jar uses SLAB_HWCACHE_ALIGN: req=sizeof(cred), alloc aligned to 64\n")
         sb.append("cred_req = ").append(hx(credSize)).append('\n')
         sb.append("cred_alloc = ").append(hx(credAlloc)).append('\n')
-        sb.append("# 6.1 的 usage 是 4 字节 -> uid@4；6.6/6.12 是 8 字节 -> uid@8\n")
+        sb.append("# usage is 4 bytes on 6.1 -> uid@4; 8 bytes on 6.6/6.12 -> uid@8\n")
         sb.append("cred_uid_off = ").append(hx(cred.uid)).append('\n')
         sb.append('\n')
-        sb.append("# 链接期符号（_text 基址 + 偏移），运行期靠 trace 里的调用点算 slide\n")
+        sb.append("# link-time symbol (_text base + offset); slide is computed at runtime from the trace call site\n")
         sb.append("selinux_state = ").append(hx(selinux)).append('\n')
         if (pow != null) {
-            sb.append("# fake 路线会撞一次 WARN_ON_ONCE，这个地址必须能清零\n")
+            sb.append("# the fake path triggers WARN_ON_ONCE once; this address must be writable to zero\n")
             sb.append("panic_on_warn = ").append(hx(pow)).append('\n')
         }
         sb.append('\n')
-        sb.append("# task_struct / cred 布局（BTF）\n")
+        sb.append("# task_struct / cred layout (BTF)\n")
         sb.append("task_cred_off = ").append(hx(ts.cred)).append('\n')
-        sb.append("# task_struct 分配点（").append(sites.taskAllocFunc ?: "copy_process")
-            .append("）里 bl kmem_cache_alloc_node 的返回地址低 21 位\n")
+        sb.append("# task_struct allocation site (").append(sites.taskAllocFunc ?: "copy_process")
+            .append("); low 21 bits of the return address of bl kmem_cache_alloc_node\n")
         sb.append("copy_process_low21 = ").append(hx(task and 0x1FFFFFL)).append('\n')
         sb.append("task_alloc_bytes = ").append(hx(ts.size)).append('\n')
         sb.append('\n')
-        sb.append("# fake cred 里要填的 refcounted 子对象\n")
+        sb.append("# refcounted sub-objects to fill in the fake cred\n")
         sb.append("fullcap = 0x1ffffffffff\n")
         sb.append("root_user = ").append(hx(rootUser)).append('\n')
         sb.append("init_user_ns = ").append(hx(userNs)).append('\n')
         sb.append("init_ucounts = ").append(hx(ucounts)).append('\n')
         sb.append("init_groups = ").append(hx(groups)).append('\n')
         sb.append('\n')
-        sb.append("# task_security_struct：四个 sid 槽位都写 SECINITSID_KERNEL\n")
+        sb.append("# task_security_struct: all four sid slots set to SECINITSID_KERNEL\n")
         sb.append("selinux_blob_off = ").append(hx(blob)).append('\n')
         sb.append("selinux_sid_kernel = 1\n")
         return sb.toString()

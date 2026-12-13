@@ -193,10 +193,10 @@ public final class AdbLink extends AbsAdbConnectionManager {
 
     public String doPair(Endpoint ep, String code) {
         if (ep == null || ep.port < 1 || ep.port > 65535) {
-            return "配对失败：配对端口必须在 1 到 65535 之间";
+            return "Pairing failed: pairing port must be between 1 and 65535";
         }
         if (code == null || !code.matches("[0-9]{6}")) {
-            return "配对失败：配对码必须是 6 位数字";
+            return "Pairing failed: pairing code must be 6 digits";
         }
         exemptHiddenApi();
         String pre = selfTest(appCtx);
@@ -231,21 +231,21 @@ public final class AdbLink extends AbsAdbConnectionManager {
         StringBuilder tried = new StringBuilder();
         for (String h : hosts) {
             if (!reachable(h, ep.port, 3000)) {
-                tried.append(h).append(": 不可达；");
+                tried.append(h).append(": unreachable; ");
                 continue;
             }
             try {
                 boolean ok = pair(h, ep.port, code);
                 if (ok) {
-                    return "配对成功（" + h + ":" + ep.port + "）\n自检 " + pre;
+                    return "Paired successfully (" + h + ":" + ep.port + ")\nself-check " + pre;
                 }
-                tried.append(h).append(": 被拒；");
+                tried.append(h).append(": rejected; ");
             } catch (Throwable t) {
-                tried.append(h).append(": ").append(t.getClass().getSimpleName()).append('；');
+                tried.append(h).append(": ").append(t.getClass().getSimpleName()).append("; ");
             }
         }
-        return "配对失败：adbd 拒绝了这次配对（码错/超时/端口不对）\n"
-                + "尝试 " + tried + "\n自检 " + pre;
+        return "Pairing failed: adbd rejected this pairing (wrong code/timeout/wrong port)\n"
+                + "Tried " + tried + "\nself-check " + pre;
     }
 
     private static boolean usableAddress(String host) {
@@ -352,24 +352,24 @@ public final class AdbLink extends AbsAdbConnectionManager {
     public String doConnect() {
         try {
             if (connectTls(appCtx, 15000)) {
-                return "已连接（无线调试 TLS，mDNS 发现）";
+                return "Connected (wireless debugging TLS, mDNS discovery)";
             }
         } catch (Throwable t) {
-            return "连接失败：" + t;
+            return "Connection failed: " + t;
         }
-        return "连接失败：没发现无线调试服务（确认开发者选项里的无线调试已打开）";
+        return "Connection failed: no wireless debugging service found (make sure Wireless debugging is on in Developer options)";
     }
 
     /** 限时版：预准备和状态探测不应该各等 15 秒。 */
     public String doConnect(long timeoutMs) {
         try {
             if (connectTls(appCtx, timeoutMs)) {
-                return "已连接（无线调试 TLS，mDNS 发现，" + timeoutMs + " ms 上限）";
+                return "Connected (wireless debugging TLS, mDNS discovery, " + timeoutMs + " ms limit)";
             }
         } catch (Throwable t) {
-            return "连接失败：" + t;
+            return "Connection failed: " + t;
         }
-        return "连接失败：没发现无线调试服务（确认开发者选项里的无线调试已打开）";
+        return "Connection failed: no wireless debugging service found (make sure Wireless debugging is on in Developer options)";
     }
 
     public boolean ready() {
@@ -475,7 +475,7 @@ public final class AdbLink extends AbsAdbConnectionManager {
                 Log.i(TAG, "fast connect cached=" + host + ":" + port + " ok=" + ok
                         + " elapsedMs=" + ms);
                 if (ok) {
-                    return "已连接（缓存端口 " + host + ":" + port + "，" + ms + " ms）";
+                    return "Connected (cached port " + host + ":" + port + ", " + ms + " ms)";
                 }
             } catch (Throwable t) {
                 Log.i(TAG, "fast connect cached failed elapsedMs="
@@ -488,7 +488,7 @@ public final class AdbLink extends AbsAdbConnectionManager {
         }
         long left = Math.max(2000, deadline - SystemClock.elapsedRealtime());
         String result = doConnect(left);
-        if (result.startsWith("已连接")) {
+        if (result.startsWith("Connected")) {
             captureDiscoveredEndpoint();
         }
         return result;

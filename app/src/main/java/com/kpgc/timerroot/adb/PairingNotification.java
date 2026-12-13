@@ -42,9 +42,9 @@ public final class PairingNotification {
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "无线调试配对",
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Wireless debugging pairing",
                     NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("输入 6 位配对码");
+            ch.setDescription("Enter the 6-digit pairing code");
             nm.createNotificationChannel(ch);
         }
 
@@ -52,8 +52,8 @@ public final class PairingNotification {
 
         Notification n = new Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
-                .setContentTitle("输入无线调试配对码")
-                .setContentText("在无线调试中打开「使用配对码配对设备」，再下拉通知栏输入 6 位数字")
+                .setContentTitle("Enter wireless debugging pairing code")
+                .setContentText("Open \"Pair device with pairing code\" in Wireless debugging, then enter the 6-digit code in the notification shade")
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .addAction(action)
@@ -63,7 +63,7 @@ public final class PairingNotification {
 
     private static Notification.Action inputAction(Context ctx) {
         RemoteInput input = new RemoteInput.Builder(PairingReceiver.KEY_CODE)
-                .setLabel("6 位配对码")
+                .setLabel("6-digit pairing code")
                 .build();
         Intent i = new Intent(ctx, PairingReceiver.class)
                 .setAction(PairingReceiver.ACTION_PAIR);
@@ -75,7 +75,7 @@ public final class PairingNotification {
         return new Notification.Action.Builder(
                 android.graphics.drawable.Icon.createWithResource(ctx,
                         android.R.drawable.ic_lock_lock),
-                "输入配对码", pi)
+                "Enter pairing code", pi)
                 .addRemoteInput(input)
                 .build();
     }
@@ -87,8 +87,8 @@ public final class PairingNotification {
         }
         Notification.Builder builder = new Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
-                .setContentTitle(connected ? "ADB 已连接"
-                        : (paired ? "已配对，连接失败" : "配对失败"))
+                .setContentTitle(connected ? "ADB connected"
+                        : (paired ? "Paired, connection failed" : "Pairing failed"))
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true);

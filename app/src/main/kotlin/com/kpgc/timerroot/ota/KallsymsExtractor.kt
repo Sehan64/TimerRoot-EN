@@ -141,7 +141,7 @@ internal object KallsymsExtractor {
             val tokens = try {
                 readTokens(data, table)
             } catch (e: KallsymsError) {
-                problems.add("token 表 0x${table.toString(16)} 读取失败")
+                problems.add("Failed to read token table 0x${table.toString(16)}")
                 continue
             }
             var tableLen = 0
@@ -150,7 +150,7 @@ internal object KallsymsExtractor {
 
             val markerCands = markersCandidates(data, table)
             if (markerCands.isEmpty()) {
-                problems.add("token 表 0x${table.toString(16)} 前无 markers")
+                problems.add("No markers before token table 0x${table.toString(16)}")
                 continue
             }
 
@@ -178,8 +178,8 @@ internal object KallsymsExtractor {
 
         legacyExtract(data)?.let { return it }
 
-        val detail = problems.take(3).joinToString("；").ifEmpty { "无候选" }
-        throw KallsymsError("kallsyms 提取失败（$detail）")
+        val detail = problems.take(3).joinToString("; ").ifEmpty { "no candidates" }
+        throw KallsymsError("kallsyms extraction failed ($detail)")
     }
 
     private fun build(

@@ -3,89 +3,89 @@
     <string name="app_name">TimerRoot Next</string>
 
     <string name="title_home">TimerRoot Next</string>
-    <string name="title_log">日志</string>
+    <string name="title_log">Log</string>
 
-    <!-- 启动作者提示 -->
+    <!-- Author notice on launch -->
     <string name="about_title">TimerRoot Next</string>
-    <string name="about_message">改作者：QQ 1029137619\n原作者：酷安 @Lefteris</string>
-    <string name="about_ok">知道了</string>
+    <string name="about_message">Modded by: QQ 1029137619\nOriginal author: Coolapk @Lefteris</string>
+    <string name="about_ok">Got it</string>
 
-    <!-- 状态总览 -->
-    <string name="status_disconnected">adb无线调试未连接</string>
-    <string name="status_connected">Shizuku 已连接</string>
-    <string name="status_ready">软件就绪</string>
-    <string name="status_rooted">提权root成功</string>
-    <string name="status_failed">root失败</string>
+    <!-- Status overview -->
+    <string name="status_disconnected">Wireless debugging not connected</string>
+    <string name="status_connected">Shizuku connected</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_rooted">Root acquired</string>
+    <string name="status_failed">Root failed</string>
 
-    <!-- 引导 -->
-    <string name="guide_title">执行步骤3</string>
-    <string name="step_shizuku">连接 Shizuku</string>
-    <string name="step_prepare">准备内核执行漏洞</string>
-    <string name="step_diagnose">诊断</string>
-    <string name="step_root">跑漏洞后KernelSU接管</string>
-    <string name="grant_shizuku">去授权</string>
+    <!-- Guide -->
+    <string name="guide_title">Execution steps</string>
+    <string name="step_shizuku">Connect Shizuku</string>
+    <string name="step_prepare">Prepare the kernel exploit</string>
+    <string name="step_diagnose">Diagnose</string>
+    <string name="step_root">Run exploit, then KernelSU takeover</string>
+    <string name="grant_shizuku">Grant access</string>
 
-    <!-- 主操作 -->
-    <string name="action_root">只获取 root shell</string>
-    <string name="action_ksu">一键 root KernelSU接管root</string>
-    <string name="action_stop">停止提权</string>
-    <string name="action_start_adb">启动</string>
-    <string name="adb_pair">配对无线调试</string>
-    <string name="adb_run">一键 root KernelSU接管root</string>
-    <string name="adb_su">复验 su</string>
-    <string name="adb_drop">断开</string>
-    <string name="adb_manual">手动填端口</string>
+    <!-- Main actions -->
+    <string name="action_root">Get root shell only</string>
+    <string name="action_ksu">One tap: root + KernelSU takeover</string>
+    <string name="action_stop">Stop root</string>
+    <string name="action_start_adb">Start</string>
+    <string name="adb_pair">Pair wireless debugging</string>
+    <string name="adb_run">One tap: root + KernelSU takeover</string>
+    <string name="adb_su">Verify su</string>
+    <string name="adb_drop">Disconnect</string>
+    <string name="adb_manual">Enter port manually</string>
 
-    <!-- 设备详情 -->
-    <string name="detail_title">设备</string>
-    <string name="detail_model">机型</string>
-    <string name="detail_kernel">内核</string>
-    <string name="detail_kernel_ver">版本</string>
+    <!-- Device details -->
+    <string name="detail_title">Device</string>
+    <string name="detail_model">Model</string>
+    <string name="detail_kernel">Kernel</string>
+    <string name="detail_kernel_ver">Version</string>
     <string name="detail_ksud">ksud</string>
     <string name="detail_ksu">KernelSU</string>
     <string name="detail_selinux">SELinux</string>
     <string name="detail_seccomp">Seccomp</string>
     <string name="detail_root">root</string>
-    <string name="detail_manager">管理器</string>
+    <string name="detail_manager">Manager</string>
     <string name="detail_vivo">vivo</string>
-    <string name="detail_link">连接</string>
+    <string name="detail_link">Connection</string>
 
-    <!-- 工具 -->
-    <string name="tool_config">配置</string>
-    <string name="tool_diagnose">排障</string>
-    <string name="tool_log">日志</string>
-    <string name="tool_import">导入 conf</string>
-    <string name="tool_derive">从 boot.img 导入</string>
-    <string name="tool_derive_ota">从 OTA全量包 导入</string>
-    <string name="tool_prepare">重新准备</string>
-    <string name="tool_diag">看内核探测</string>
-    <string name="tool_selfcheck">看上次日志</string>
-    <string name="tool_lastlog">上次日志</string>
-    <string name="tool_clean">清理临时文件</string>
-    <string name="tool_archive">已存档配置</string>
-    <string name="tool_rootcmd">root 命令</string>
-    <string name="tool_shizuku">打开 Shizuku</string>
+    <!-- Tools -->
+    <string name="tool_config">Config</string>
+    <string name="tool_diagnose">Troubleshoot</string>
+    <string name="tool_log">Log</string>
+    <string name="tool_import">Import conf</string>
+    <string name="tool_derive">Import from boot.img</string>
+    <string name="tool_derive_ota">Import from OTA package</string>
+    <string name="tool_prepare">Prepare again</string>
+    <string name="tool_diag">Kernel probe</string>
+    <string name="tool_selfcheck">View last log</string>
+    <string name="tool_lastlog">Last log</string>
+    <string name="tool_clean">Clean temp files</string>
+    <string name="tool_archive">Archived configs</string>
+    <string name="tool_rootcmd">root command</string>
+    <string name="tool_shizuku">Open Shizuku</string>
 
-    <!-- Tab -->
-    <string name="tab_home">首页</string>
-    <string name="tab_log">日志</string>
+    <!-- Tabs -->
+    <string name="tab_home">Home</string>
+    <string name="tab_log">Log</string>
 
-    <!-- 日志操作 -->
-    <string name="log_share">分享</string>
-    <string name="log_export">导出</string>
-    <string name="log_copy">复制</string>
-    <string name="log_clear">清空</string>
-    <string name="log_clear_title">清空日志？</string>
-    <string name="log_clear_msg">清了就找不回来了。</string>
-    <string name="log_clear_done">日志清空</string>
-    <string name="log_back_bottom">↓ 回到底部</string>
+    <!-- Log actions -->
+    <string name="log_share">Share</string>
+    <string name="log_export">Export</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_clear">Clear</string>
+    <string name="log_clear_title">Clear log?</string>
+    <string name="log_clear_msg">This cannot be undone.</string>
+    <string name="log_clear_done">Log cleared</string>
+    <string name="log_back_bottom">↓ Back to bottom</string>
 
-    <!-- 风险提示 -->
-    <string name="risk_hint">root 只在这本次开机有效，重启会掉root。失败了请重启。</string>
+    <!-- Risk notice -->
+    <string name="risk_hint">Root only lasts until the next reboot. Reboot if it fails.</string>
 
-    <!-- SELinux 开关 -->
-    <string name="action_selinux">SELinux 改宽容</string>
-    <string name="action_selinux_on">SELinux 已宽容 · 点一下改回强制</string>
-    <string name="action_selinux_hint">打开后违例只记日志不拦截，本次开机有效，重启自动恢复强制。</string>
-    <string name="action_selinux_needroot">先跑一次一键 root，拿到 su 才能改。</string>
+    <!-- SELinux toggle -->
+    <string name="action_selinux">Set SELinux permissive</string>
+    <string name="action_selinux_on">SELinux is permissive · tap to enforce</string>
+    <string name="action_selinux_hint">When enabled, violations are logged but not blocked. Lasts until reboot, then enforcing again.</string>
+    <string name="action_selinux_needroot">Run one-tap root first; su is required to change this.</string>
 </resources>

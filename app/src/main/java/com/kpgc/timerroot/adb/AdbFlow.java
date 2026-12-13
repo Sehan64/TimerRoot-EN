@@ -53,17 +53,17 @@ public final class AdbFlow {
         try {
             AdbLink link = AdbLink.get(ctx);
             if (!link.shellReady()) {
-                return "ADB shell 不可用：先完成无线调试配对并连接";
+                return "ADB shell unavailable: pair and connect wireless debugging first";
             }
             long t0 = SystemClock.elapsedRealtime();
 
             byte[] bin = readAsset(ctx, "timer");
             if (bin == null) {
-                return "APK 里没有 assets/timer";
+                return "APK has no assets/timer";
             }
             File ext = ctx.getExternalFilesDir(null);
             if (ext == null) {
-                return "外部目录不可用，shell 拿不到二进制";
+                return "External directory unavailable; shell cannot access the binary";
             }
             File fb = new File(ext, "timer");
             File fc = new File(ext, "timer.conf");
@@ -104,27 +104,27 @@ public final class AdbFlow {
                     + " conf=" + (confPath.isEmpty() ? "external-miss" : confPath));
 
             if (!looksLikeRelease(rel)) {
-                return "取 uname -r 失败：" + (rel.isEmpty() ? result.trim() : rel);
+                return "Failed to get uname -r: " + (rel.isEmpty() ? result.trim() : rel);
             }
             if (!deployed) {
-                return "部署失败：" + (deploy.isEmpty() ? result.trim() : deploy);
+                return "Deployment failed: " + (deploy.isEmpty() ? result.trim() : deploy);
             }
             addLog(sink, "[adb] release=" + rel);
             addLog(sink, reused
-                    ? "[adb] /data/local/tmp/timer 与 timer.conf 已在位且 md5 一致，跳过推送"
-                    : "[adb] /data/local/tmp 上的 timer 与本地不一致，已重新推送");
+                    ? "[adb] /data/local/tmp/timer and timer.conf already in place with matching md5; skipping push"
+                    : "[adb] timer on /data/local/tmp differed from local; pushed again");
 
             byte[] conf = firstImported == null ? null : readBytes(firstImported);
             if (!confPath.isEmpty()) {
                 // 远端 conf.d 里有 release 完全匹配的那份，优先用它（旧实现同样口径）。
-                addLog(sink, "[adb] conf=" + confPath + "（外部导入）");
+                addLog(sink, "[adb] conf=" + confPath + " (externally imported)");
                 if (deploy.contains("CONF_COPIED")) {
                     // 本次用应用导入的 conf 覆盖了远端 timer.conf，但那不是外部匹配那份：改回来。
                     String fix = link.exec("cp " + quote(confPath) + " " + TMP
                             + "/timer.conf.new && chmod 644 " + TMP
                             + "/timer.conf.new && mv -f " + TMP
                             + "/timer.conf.new " + TMP + "/timer.conf && echo CONF_OK", 8);
-                    addLog(sink, "[adb] 远端 timer.conf 已改回外部匹配那份："
+                    addLog(sink, "[adb] Remote timer.conf restored to the external matching file: "
                             + (fix.contains("CONF_OK") ? "ok" : fix.trim()));
                 }
                 conf = readBytes(new File(confPath));
@@ -138,7 +138,7 @@ public final class AdbFlow {
                     conf = localConf(ctx, rel);
                 }
                 if (conf == null) {
-                    return "conf=none（" + rel + " 没有匹配的配置，先导入或内置一份）";
+                    return "conf=none (" + rel + " has no matching config; import one or use a built-in config)";
                 }
                 write(fc, conf);
                 String pr = link.exec("cp " + quote(fc.getAbsolutePath()) + " " + TMP
@@ -146,18 +146,18 @@ public final class AdbFlow {
                         + " && mv -f " + TMP + "/timer.conf.new " + TMP + "/timer.conf"
                         + " && echo CONF_OK", 8);
                 if (!pr.contains("CONF_OK")) {
-                    return "部署 conf 失败：" + pr.trim();
+                    return "Failed to deploy conf: " + pr.trim();
                 }
-                addLog(sink, "[adb] conf=" + fc.getAbsolutePath() + "（应用导入/内置）");
+                addLog(sink, "[adb] conf=" + fc.getAbsolutePath() + " (app import/built-in)");
             }
             boolean backedUp = result.contains("BACKUP_OK");
             addLog(sink, "[adb] timer " + bin.length + " B + conf "
-                    + (conf != null ? conf.length + " B" : "（外部导入）") + " 已就位"
-                    + (backedUp ? "，上次运行日志已备份到 " + oldLog.getAbsolutePath()
-                    : "（无历史日志可备份）"));
-            return "准备完成：release=" + rel + "，内核执行漏洞所需 timer 与配置已就位";
+                    + (conf != null ? conf.length + " B" : " (externally imported)") + " in place"
+                    + (backedUp ? "; previous run log backed up to " + oldLog.getAbsolutePath()
+                    : " (no previous log to back up)"));
+            return "Prepared: release=" + rel + "; timer and conf required by the kernel exploit are in place";
         } catch (Throwable t) {
-            return "准备失败：" + t;
+            return "Preparation failed: " + t;
         }
     }
 
@@ -289,15 +289,15 @@ public final class AdbFlow {
      */
     private static void prepareSystem(AdbLink link, Sink sink) {
         if (sink != null) {
-            sink.log("[adb] 清理后台（异步，不等结果）");
+            sink.log("[adb] Cleaning background (async, not waiting)");
         }
         long t0 = SystemClock.elapsedRealtime();
         String prep = link.exec(
                 "( toybox timeout 1 am kill-all >/dev/null 2>&1 & ) ; echo PREP_DONE", 2);
         long ms = SystemClock.elapsedRealtime() - t0;
         if (sink != null) {
-            sink.log("[adb] 后台清理已派发（" + ms + " ms）"
-                    + (prep.contains("PREP_DONE") ? "" : "，返回：" + prep.trim()));
+            sink.log("[adb] Background cleanup dispatched (" + ms + " ms)"
+                    + (prep.contains("PREP_DONE") ? "" : ", returned: " + prep.trim()));
         }
     }
 
@@ -314,16 +314,16 @@ public final class AdbFlow {
         try {
             if (!preparedAlready) {
                 String prepared = prepare(ctx, sink);
-                if (!prepared.startsWith("准备完成：")) {
+                if (!prepared.startsWith("Prepared: ")) {
                     sink.log("[adb] " + prepared);
                     return prepared;
                 }
             } else {
-                sink.log("[adb] 复用已准备的内核执行漏洞环境，跳过重复部署");
+                sink.log("[adb] Reusing prepared kernel exploit environment; skipping redeploy");
             }
 
             AdbLink link = AdbLink.get(ctx);
-            sink.log("[adb] 准备 KernelSU 管理器");
+            sink.log("[adb] Preparing KernelSU manager");
             sink.log("[adb] " + prepareKsudForRun(link));
             prepareSystem(link, sink);
             /*
@@ -362,10 +362,10 @@ public final class AdbFlow {
             if (!rr.contains("STARTED")) {
                 // 启动没成功就绝不能继续读 timer.log —— 那是上一轮的残留，
                 // 会把上一轮的 KSU_LOADED 当成这一轮的结果。
-                sink.log("[adb] 启动失败，中止本次流程：" + rr.trim());
-                return "启动失败：" + rr.trim();
+                sink.log("[adb] Start failed; aborting this run: " + rr.trim());
+                return "Start failed: " + rr.trim();
             }
-            sink.log("[adb] 已启动，等内核日志…");
+            sink.log("[adb] Started; waiting for kernel log…");
 
             String log = "";
             String terminalMarker = "";
@@ -426,7 +426,7 @@ public final class AdbFlow {
             }
             return "PREPARED_OK\n" + log;
         } catch (Throwable t) {
-            String error = "ADB 执行失败：" + t;
+            String error = "ADB execution failed: " + t;
             if (sink != null) {
                 sink.log("[adb] " + error);
             }
@@ -442,10 +442,10 @@ public final class AdbFlow {
                                   boolean preparedAlready) {
         synchronized (ROOT_LOCK) {
             if (rootStarting) {
-                return "root Shell 正在启动";
+                return "Root shell is starting";
             }
             if (rootStream != null && !rootStream.isClosed() && !rootReaderFinished) {
-                return "已获得 root\nroot Shell 已经打开";
+                return "Root acquired\nRoot shell is already open";
             }
             rootStarting = true;
         }
@@ -453,11 +453,11 @@ public final class AdbFlow {
         try {
             if (!preparedAlready) {
                 String prepared = prepare(ctx, sink);
-                if (!prepared.startsWith("准备完成：")) {
+                if (!prepared.startsWith("Prepared: ")) {
                     return prepared;
                 }
             } else {
-                sink.log("[adb] 复用已准备的内核执行漏洞环境，跳过重复部署");
+                sink.log("[adb] Reusing prepared kernel exploit environment; skipping redeploy");
             }
 
             AdbLink link = AdbLink.get(ctx);
@@ -479,12 +479,12 @@ public final class AdbFlow {
                 String output = rootOutput();
                 if (output.contains("uid=0")) {
                     Thread.sleep(600);
-                    return "已获得 root\n";
+                    return "Root acquired\n";
                 }
                 if (output.contains("shell exec failed") || output.contains("child uid is not 0")
                         || output.contains("parking without reap")) {
                     closeRoot();
-                    return "未获得 root\n";
+                    return "Root not acquired\n";
                 }
                 synchronized (ROOT_LOCK) {
                     if (rootReaderFinished) {
@@ -495,10 +495,10 @@ public final class AdbFlow {
             }
             String output = rootOutput();
             closeRoot();
-            return output.contains("uid=0") ? "已获得 root\n" : "未获得 root\n";
+            return output.contains("uid=0") ? "Root acquired\n" : "Root not acquired\n";
         } catch (Throwable t) {
             closeRoot();
-            return "打开 root Shell 失败：" + t;
+            return "Failed to open root shell: " + t;
         } finally {
             synchronized (ROOT_LOCK) {
                 rootStarting = false;
@@ -514,13 +514,13 @@ public final class AdbFlow {
             rootReaderFinished = true;
         }
         if (stream == null) {
-            return "没有活动的 ADB root Shell";
+            return "No active ADB root shell";
         }
         try {
             stream.close();
-            return "已关闭 ADB root Shell";
+            return "ADB root shell closed";
         } catch (Throwable t) {
-            return "关闭 ADB root Shell 失败：" + t;
+            return "Failed to close ADB root shell: " + t;
         }
     }
 
@@ -528,11 +528,11 @@ public final class AdbFlow {
         try {
             AdbLink link = AdbLink.get(ctx);
             if (!link.ready()) {
-                return "ADB 未连接";
+                return "ADB not connected";
             }
             return runSuId(link, 15);
         } catch (Throwable t) {
-            return "ADB 执行失败：" + t;
+            return "ADB execution failed: " + t;
         }
     }
 
@@ -553,7 +553,7 @@ public final class AdbFlow {
                 + "done; "
                 + "echo PATH_SU=path; toybox timeout 3 su -c id 2>&1";
         String r = link.exec(cmd, timeoutSec).trim();
-        return r.isEmpty() ? "su 无输出（未加载）" : r;
+        return r.isEmpty() ? "su produced no output (not loaded)" : r;
     }
 
     /** 提权结果页只需一次轻量 su 验证，详细诊断留给手动复验按钮。 */
@@ -561,11 +561,11 @@ public final class AdbFlow {
         try {
             AdbLink link = AdbLink.get(ctx);
             if (!link.ready()) {
-                return "ADB 未连接";
+                return "ADB not connected";
             }
             return runSuId(link, 5);
         } catch (Throwable t) {
-            return "ADB 快速 su 验证失败：" + t;
+            return "ADB quick su verification failed: " + t;
         }
     }
 
@@ -575,7 +575,7 @@ public final class AdbFlow {
             /* refreshAdbStatus() 已经做过一次 shell 探测；这里仅检查连接，
              * 避免回到主界面时再开一条无意义的 echo 流。 */
             if (!link.ready()) {
-                return "ADB 未连接";
+                return "ADB not connected";
             }
             /* 所有卡片字段一次取回。旧版逐条开 ADB shell，su 和整份日志的
              * 超时会叠加到几十秒，尤其是在无线调试刚授权的瞬间。 */
@@ -662,30 +662,30 @@ public final class AdbFlow {
         try {
             AdbLink link = AdbLink.get(ctx);
             if (!link.shellReady()) {
-                return "ADB shell 不可用";
+                return "ADB shell unavailable";
             }
             if (pkg == null || pkg.isEmpty() || "auto".equals(pkg)) {
                 link.exec("rm -f " + KSUD_OVERRIDE, 10);
-                return "已恢复自动识别\n" + prepareKsud(link);
+                return "Auto-detect restored\n" + prepareKsud(link);
             }
             if (!pkg.matches("[A-Za-z0-9._]+")) {
-                return "包名不合法：" + pkg;
+                return "Invalid package name: " + pkg;
             }
             String apk = packageApk(link, pkg);
             if (apk.isEmpty()) {
-                return "指定的 " + pkg + " 未安装";
+                return "Selected " + pkg + " is not installed";
             }
             String copied = adoptKsud(link, apk, pkg);
             if (!copied.contains("KSUD_OK")) {
-                return "指定的 " + pkg + " 中没有可用的 libksud.so：" + copied.trim();
+                return "Selected " + pkg + " has no usable libksud.so: " + copied.trim();
             }
             String saved = link.exec("printf '%s' " + quote(pkg) + " > "
                     + KSUD_OVERRIDE + " && echo OVERRIDE_OK", 10);
             return saved.contains("OVERRIDE_OK")
-                    ? "已指定 " + pkg + "\n" + copied.trim()
-                    : "ksud 已更新，但管理器覆盖设置失败：" + saved.trim();
+                    ? "Selected " + pkg + "\n" + copied.trim()
+                    : "ksud updated, but failed to save the manager override: " + saved.trim();
         } catch (Throwable t) {
-            return "指定管理器失败：" + t;
+            return "Failed to select manager: " + t;
         }
     }
 
@@ -693,12 +693,12 @@ public final class AdbFlow {
         try {
             AdbLink link = AdbLink.get(ctx);
             if (!link.shellReady()) {
-                return "ADB shell 不可用";
+                return "ADB shell unavailable";
             }
             String r = link.exec("cd " + TMP + " && ./timer rootd " + quote(cmd.trim()), 30).trim();
-            return r.isEmpty() ? "rootd 无输出" : r;
+            return r.isEmpty() ? "rootd produced no output" : r;
         } catch (Throwable t) {
-            return "rootd 执行失败：" + t;
+            return "rootd execution failed: " + t;
         }
     }
 
@@ -788,7 +788,7 @@ public final class AdbFlow {
         try {
             AdbLink link = AdbLink.get(ctx);
             if (!link.shellReady()) {
-                return "结果：ADB shell 不可用";
+                return "Result: ADB shell unavailable";
             }
             /* ① su 直接写 sysfs —— 最直接，不依赖 rootd 活着 */
             String w1 = link.exec(
@@ -796,14 +796,14 @@ public final class AdbFlow {
             sb.append("[su>sysfs] ").append(w1 == null ? "" : w1.trim()).append('\n');
             String after = waitSel(link, want, 5);
             if (want.equals(after)) {
-                return sb + "结果：" + after;
+                return sb + "Result: " + after;
             }
             /* ② su 调 setenforce */
             String w2 = link.exec("/system/bin/su -c 'setenforce " + arg + "' 2>&1", 10);
             sb.append("[su>setenforce] ").append(w2 == null ? "" : w2.trim()).append('\n');
             after = waitSel(link, want, 5);
             if (want.equals(after)) {
-                return sb + "结果：" + after;
+                return sb + "Result: " + after;
             }
             /* ③ rootd */
             String w3 = link.exec(
@@ -811,12 +811,12 @@ public final class AdbFlow {
             sb.append("[rootd] ").append(w3 == null ? "" : w3.trim()).append('\n');
             after = waitSel(link, want, 5);
             if (want.equals(after)) {
-                return sb + "结果：" + after;
+                return sb + "Result: " + after;
             }
-            sb.append("结果：").append(after.isEmpty() ? "读不到（没权限）" : after);
+            sb.append("Result: ").append(after.isEmpty() ? "unreadable (no permission)" : after);
             return sb.toString();
         } catch (Throwable t) {
-            return "结果：切换异常 " + t;
+            return "Result: switch error " + t;
         }
     }
 
@@ -856,15 +856,15 @@ public final class AdbFlow {
     public static String run(Context ctx, String args) {
         try {
             if (args == null || !args.trim().matches("[A-Za-z0-9_-]+(?:\\s+[0-9]+)?")) {
-                return "无效的 timer 参数";
+                return "Invalid timer arguments";
             }
             AdbLink link = AdbLink.get(ctx);
             if (!link.shellReady()) {
-                return "ADB shell 不可用";
+                return "ADB shell unavailable";
             }
             return link.exec("cd " + TMP + " && ./timer --conf timer.conf " + args.trim(), 90);
         } catch (Throwable t) {
-            return "ADB 执行失败：" + t;
+            return "ADB execution failed: " + t;
         }
     }
 
@@ -872,11 +872,11 @@ public final class AdbFlow {
         try {
             AdbLink link = AdbLink.get(ctx);
             if (!link.shellReady()) {
-                return "ADB shell 不可用";
+                return "ADB shell unavailable";
             }
             return link.exec(command, 30);
         } catch (Throwable t) {
-            return "ADB 执行失败：" + t;
+            return "ADB execution failed: " + t;
         }
     }
 
@@ -884,42 +884,42 @@ public final class AdbFlow {
         try {
             AdbLink link = AdbLink.get(ctx);
             if (!link.shellReady()) {
-                return "ADB shell 不可用";
+                return "ADB shell unavailable";
             }
             File ext = ctx.getExternalFilesDir(null);
             if (ext == null) {
-                return "外部目录不可用";
+                return "External directory unavailable";
             }
             File out = new File(ext, "timer.log");
             String result = link.exec("cp -f " + TMP + "/timer.log "
                     + quote(out.getAbsolutePath()) + " && echo EXPORT_OK", 20);
             return result.contains("EXPORT_OK")
-                    ? "日志已导出：" + out.getAbsolutePath()
-                    : "日志导出失败：" + result.trim();
+                    ? "Log exported: " + out.getAbsolutePath()
+                    : "Log export failed: " + result.trim();
         } catch (Throwable t) {
-            return "日志导出失败：" + t;
+            return "Log export failed: " + t;
         }
     }
 
     public static String importConf(Context ctx, String name, String text) {
         try {
             if (text == null || text.trim().isEmpty()) {
-                return "导入失败：文件是空的";
+                return "Import failed: file is empty";
             }
             String rel = confRelease(text);
             if (rel == null) {
-                return "导入失败：没找到 release = \"…\" 这一行，这不像 TimerUAF 的 conf";
+                return "Import failed: no 'release = \"…\"' line found; this does not look like a TimerUAF conf";
             }
             for (String key : new String[]{"timer_site", "selinux_state", "task_cred_off",
                     "copy_process_low21", "task_alloc_bytes", "ksu_kmi"}) {
                 if (!Pattern.compile("(?m)^\\s*" + key + "\\s*=").matcher(text).find()) {
-                    return "导入失败：缺少必填字段 " + key;
+                    return "Import failed: missing required field " + key;
                 }
             }
 
             File dir = new File(ctx.getFilesDir(), "conf.d");
             if (!dir.isDirectory() && !dir.mkdirs()) {
-                return "导入失败：建不了目录 " + dir;
+                return "Import failed: cannot create directory " + dir;
             }
             String safe = (name == null || name.trim().isEmpty() ? rel : name.trim())
                     .replaceAll("[^A-Za-z0-9._-]", "_");
@@ -929,7 +929,7 @@ public final class AdbFlow {
             File out = new File(dir, safe);
             write(out, text.getBytes("UTF-8"));
 
-            String release = "未连接";
+            String release = "Not connected";
             try {
                 AdbLink link = AdbLink.get(ctx);
                 if (link.shellReady()) {
@@ -937,12 +937,12 @@ public final class AdbFlow {
                 }
             } catch (Throwable ignored) {
             }
-            return "已导入 " + out.getAbsolutePath() + "（" + out.length() + " 字节）\n"
+            return "Imported " + out.getAbsolutePath() + " (" + out.length() + " bytes)\n"
                     + "  release = " + rel + "\n"
-                    + (rel.equals(release) ? "  与本机一致，会用于准备"
-                    : "  当前本机为 " + release + "，准备时会按 release 匹配");
+                    + (rel.equals(release) ? "  matches this device; it will be used for preparation"
+                    : "  This device is " + release + "; preparation matches by release");
         } catch (Throwable t) {
-            return "导入失败：" + t;
+            return "Import failed: " + t;
         }
     }
 
@@ -956,7 +956,7 @@ public final class AdbFlow {
                 try (InputStream in = new FileInputStream(file)) {
                     byte[] data = readAll(in);
                     if (rel.equals(confRelease(new String(data, "UTF-8")))) {
-                        sink.log("[adb] conf=" + file.getName() + "（应用导入）");
+                        sink.log("[adb] conf=" + file.getName() + " (app import)");
                         return data;
                     }
                 }
@@ -969,12 +969,12 @@ public final class AdbFlow {
         if (path.startsWith("/")) {
             String text = link.exec("cat " + quote(path), 5);
             if (rel.equals(confRelease(text))) {
-                sink.log("[adb] conf=" + path + "（外部导入）");
+                sink.log("[adb] conf=" + path + " (externally imported)");
                 return text.getBytes("UTF-8");
             }
         }
         try (InputStream in = ctx.getAssets().open("conf/" + rel + ".conf")) {
-            sink.log("[adb] conf=assets/conf/" + rel + ".conf（内置）");
+            sink.log("[adb] conf=assets/conf/" + rel + ".conf (built-in)");
             return readAll(in);
         } catch (Throwable t) {
             return null;
@@ -992,14 +992,14 @@ public final class AdbFlow {
         if (!override.isEmpty()) {
             String apk = packageApk(link, override);
             if (apk.isEmpty()) {
-                return "ksud=指定管理器未安装（" + override + "）；"
+                return "ksud=selected manager is not installed (" + override + "); "
                         + prepareKsudAuto(link);
             }
             String selected = adoptKsud(link, apk, override);
             if (selected.contains("KSUD_OK")) {
-                return "ksud=" + KSUD + "（手动指定 " + override + "）";
+                return "ksud=" + KSUD + " (manually selected " + override + ")";
             }
-            return "ksud=指定包无 libksud.so（" + override + "）；" + prepareKsudAuto(link);
+            return "ksud=selected package has no libksud.so (" + override + "); " + prepareKsudAuto(link);
         }
 
         String cached = cachedKsud(link);
@@ -1023,10 +1023,10 @@ public final class AdbFlow {
         }
         if ("CACHE".equals(kind)) {
             String pkg = rows.length > 1 ? firstLine(rows[1]) : "";
-            return "ksud=" + KSUD + "（沿用现有文件"
-                    + (pkg.isEmpty() ? "" : "，pkg=" + pkg) + "）";
+            return "ksud=" + KSUD + " (reusing existing file"
+                    + (pkg.isEmpty() ? "" : ", pkg=" + pkg) + ")";
         }
-        return "ksud=延后识别（由内置 late-load 在内核执行阶段处理）";
+        return "ksud=deferred (handled by built-in late-load during kernel execution)";
     }
 
     /** 已经复制过的可执行 ksud 直接复用，避免每次提权重新扫 pm 包。 */
@@ -1039,18 +1039,18 @@ public final class AdbFlow {
             return "";
         }
         String pkg = rows.length > 1 ? firstLine(rows[1]) : "";
-        return "ksud=" + KSUD + "（沿用现有文件"
-                + (pkg.isEmpty() ? "" : "，pkg=" + pkg) + "）";
+        return "ksud=" + KSUD + " (reusing existing file"
+                + (pkg.isEmpty() ? "" : ", pkg=" + pkg) + ")";
     }
 
     private static String prepareKsudAuto(AdbLink link) {
         for (String[] apk : listManagerApks(link)) {
             String selected = adoptKsud(link, apk[0], apk[1]);
             if (selected.contains("KSUD_OK")) {
-                return "ksud=" + KSUD + "（自动识别 " + apk[1] + "）";
+                return "ksud=" + KSUD + " (auto-detected " + apk[1] + ")";
             }
         }
-        return "ksud=none（没有发现带 libksud.so 的已知管理器，运行时继续自动扫描）";
+        return "ksud=none (no known manager with libksud.so found; auto-scan continues at runtime)";
     }
 
     private static List<String[]> listManagerApks(AdbLink link) {
@@ -1168,7 +1168,7 @@ public final class AdbFlow {
             }
         } catch (Throwable t) {
             if (sink != null && !stream.isClosed()) {
-                sink.log("[adb] root Shell 日志流中断：" + t);
+                sink.log("[adb] Root shell log stream interrupted: " + t);
             }
         } finally {
             synchronized (ROOT_LOCK) {
@@ -1263,7 +1263,7 @@ public final class AdbFlow {
     private static void write(File f, byte[] data) throws Exception {
         File parent = f.getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
-            throw new IllegalStateException("建不了目录 " + parent);
+            throw new IllegalStateException("Cannot create directory " + parent);
         }
         try (FileOutputStream out = new FileOutputStream(f)) {
             out.write(data);

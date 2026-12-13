@@ -90,7 +90,7 @@ final class SelfSignedCert {
 
     private static byte[] bitString(byte[] v) {
         byte[] body = new byte[v.length + 1];
-        body[0] = 0;                    // 未使用位数
+        body[0] = 0;                    // unused bits
         System.arraycopy(v, 0, body, 1, v.length);
         return tlv(0x03, new byte[][]{body});
     }

@@ -2,7 +2,13 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**Download**: [latest release](https://github.com/173808933/TimerRoot/releases/latest) · [all releases](https://github.com/173808933/TimerRoot/releases)
+> **English translation** of
+> [173808933/TimerRoot](https://github.com/173808933/TimerRoot) (`conf-driven`).
+> This is a standalone repository rather than a GitHub fork, because the account
+> already holds a fork in the same network. The upstream Chinese README is kept
+> unchanged as [README.zh-CN.md](README.zh-CN.md).
+
+**Upstream download**: [latest release](https://github.com/173808933/TimerRoot/releases/latest) · [all releases](https://github.com/173808933/TimerRoot/releases)
 
 > The upstream `kpgc10kai/TimerRoot` publishes no releases — APKs live in this fork
 > only. If you followed "forked from …" into the upstream, an empty Releases page
